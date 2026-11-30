@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.artifacts/
+*.log
+*.jpg
+*.blend
+.DS_Store
+Thumbs.db
+inspect_blend.py
+inspect2.py
+# temporary teammate demo harnesses (must be removed before final, ignored anyway)
+loader-demo.html
+pages-demo.html

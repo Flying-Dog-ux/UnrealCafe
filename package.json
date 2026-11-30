@@ -1,0 +1,23 @@
+{
+  "name": "unreal-cafe-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "UNREAL CAFE 虚幻咖啡馆 — a 3D coffee-house club experience built with three.js",
+  "scripts": {
+    "dev": "node server/index.mjs --dev",
+    "build": "vite build",
+    "start": "node server/index.mjs",
+    "assets:blender": "node scripts/export-scene.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "express": "^5.3.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.64.1",
+    "vite": "^8.3.6"
+  }
+}

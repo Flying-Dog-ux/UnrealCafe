@@ -1,0 +1,18 @@
+﻿import { chromium } from 'playwright-core';
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-gpu','--hide-scrollbars']});
+const page=await browser.newPage({viewport:{width:1876,height:881},deviceScaleFactor:1});
+await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+await page.waitForFunction(()=>document.getElementById('app')?.dataset.booted==='true',null,{timeout:45000});
+await page.waitForTimeout(2000);
+const shot=async(name)=>{await page.waitForTimeout(500);await page.screenshot({path:`.artifacts/gtao-${name}.png`});};
+await shot('baseline');
+await page.evaluate(()=>{window.__UC_APP__.scene.gtaoPass.enabled=false;});
+await shot('off');
+await page.evaluate(()=>{const s=window.__UC_APP__.scene; s.gtaoPass.enabled=true; s.gtaoPass.updateGtaoMaterial({radius:0.25,distanceExponent:1.0,thickness:0.4,scale:1.0,samples:12});});
+await shot('r025');
+await page.evaluate(()=>{const s=window.__UC_APP__.scene; s.gtaoPass.updateGtaoMaterial({radius:0.4,distanceExponent:1.0,thickness:0.4,scale:1.0,samples:12});});
+await shot('r04');
+await page.evaluate(()=>{const s=window.__UC_APP__.scene; s.gtaoPass.updateGtaoMaterial({radius:1.2,distanceExponent:1.0,thickness:0.4,scale:1.0,samples:12});});
+await shot('r12');
+console.log('done');
+await browser.close();

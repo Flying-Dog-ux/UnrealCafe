@@ -1,0 +1,14 @@
+﻿import fs from "node:fs";
+const buf = fs.readFileSync("public/models/cafe.glb");
+const magic = buf.readUInt32LE(0), version = buf.readUInt32LE(4), length = buf.readUInt32LE(8);
+const jsonLen = buf.readUInt32LE(12);
+const json = JSON.parse(buf.subarray(20, 20+jsonLen).toString("utf8"));
+console.log("magic", magic.toString(16), "version", version, "length", length);
+console.log("asset", json.asset);
+console.log("nodes", json.nodes?.length, "meshes", json.meshes?.length, "materials", json.materials?.length, "textures", json.textures?.length, "images", json.images?.length, "cameras", json.cameras, "lights", json.extensions?.KHR_lights_punctual?.lights);
+console.log("extensionsUsed", json.extensionsUsed);
+for (const m of json.materials) console.log("MAT", m.name, JSON.stringify({pbr: m.pbrMetallicRoughness, alphaMode: m.alphaMode, emissiveFactor: m.emissiveFactor, ext: m.extensions}));
+console.log("node names sample", json.nodes.slice(0,12).map(n=>n.name));
+console.log("cameras nodes", json.nodes.filter(n=>n.camera!==undefined));
+console.log("cup nodes", json.nodes.filter(n=>/BarCup/.test(n.name||"")).map(n=>({name:n.name, translation:n.translation, mesh:n.mesh})));
+console.log("scene", JSON.stringify(json.scenes), "scene idx", json.scene);

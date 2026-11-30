@@ -1,0 +1,12 @@
+﻿import { chromium } from 'playwright-core';
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-gpu','--hide-scrollbars']});
+const page=await browser.newPage({viewport:{width:1200,height:675},deviceScaleFactor:1});
+const logs=[];
+page.on('console',m=>logs.push(`[${m.type()}] ${m.text()}`));
+page.on('pageerror',e=>logs.push(`[pageerror] ${e.message}\n${e.stack}`));
+await page.goto('http://127.0.0.1:5174/',{waitUntil:'domcontentloaded'});
+await page.waitForTimeout(6000);
+await page.screenshot({path:'.artifacts/prod-error.png'});
+console.log(logs.slice(0,10).join('\n\n').slice(0,6000));
+console.log('STATE', await page.evaluate(()=>({state:document.getElementById('app')?.dataset.state, booted:document.getElementById('app')?.dataset.booted, error:Boolean(document.querySelector('.fatal-error'))})));
+await browser.close();
