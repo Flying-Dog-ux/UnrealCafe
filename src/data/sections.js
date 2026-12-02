@@ -62,6 +62,19 @@ export const SECTIONS_FALLBACK = [
   },
 ];
 
+export const SECTIONS_FALLBACK_PAINTING = {
+    id: 'painting',
+    slug: 'painting',
+    no: '01',
+    title: '画廊',
+    latin: 'GALLERY',
+    kicker:'GALLERY',
+    tagline:'随雨做一场约定，与风做一次旅行。',
+    description:'亲爱的，这里记录着我们的点点滴滴；这里是一块无风之地。',
+    accent: '#a8845a',
+    pageTheme:'muse',
+  };
+
 export const CUP_META = SECTIONS_FALLBACK.map((section, i) => ({
   ...section,
   cupIndex: i,

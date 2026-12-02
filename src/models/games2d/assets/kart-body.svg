@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 250" width="320" height="250" role="img" aria-label="蛋壳卡丁车：一只戴着蛋壳头盔的小鸡">
+  <defs>
+    <linearGradient id="shell" x1=".2" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#fff8e4"/>
+      <stop offset=".45" stop-color="#f8e9c4"/>
+      <stop offset="1" stop-color="#e7cd97"/>
+    </linearGradient>
+    <linearGradient id="belly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f1d9aa" stop-opacity="0"/>
+      <stop offset="1" stop-color="#d9b97f" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="beak" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd25e"/>
+      <stop offset="1" stop-color="#e3a01f"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx=".38" cy=".35" r=".7">
+      <stop offset="0" stop-color="#fff6cf"/>
+      <stop offset=".55" stop-color="#e8bd65"/>
+      <stop offset="1" stop-color="#a97630"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 底盘：两根浅浅的棕色大梁把两只轮子串起来 -->
+  <path d="M42 212 C 100 240 240 238 292 204" fill="none" stroke="#6b411d" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>
+  <path d="M56 198 C 118 220 232 218 280 194" fill="none" stroke="#f0d8a5" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+
+  <!-- 蛋壳车身 -->
+  <path d="M60 148 C 48 105 73 55 122 34 C 170 13 232 28 261 61 C 280 83 285 111 272 133 C 260 153 235 164 208 171 L 118 197 C 88 203 69 180 60 148 Z"
+        fill="url(#shell)" stroke="#6b411d" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M70 151 C 64 121 82 82 118 62 C 160 39 219 44 250 70 C 231 66 200 67 174 80 C 136 99 108 128 96 166 Z"
+        fill="#fffaf0" opacity=".38"/>
+  <path d="M74 168 C 106 190 172 190 222 172 L 118 198 C 99 201 83 190 74 168 Z" fill="url(#belly)" opacity=".9"/>
+
+  <!-- 大眼睛：整辆车的表情都在这儿 -->
+  <g transform="rotate(-7 214 92)">
+    <ellipse cx="214" cy="92" rx="27" ry="31" fill="#fffaf0" stroke="#6b411d" stroke-width="5"/>
+    <ellipse cx="222" cy="97" rx="13" ry="14" fill="#241610"/>
+    <circle cx="227" cy="91" r="4.4" fill="#fff9e8"/>
+    <circle cx="217" cy="103" r="2" fill="#fff9e8" opacity=".7"/>
+  </g>
+
+  <!-- 嘴：向前的黄色小锥子 -->
+  <path d="M248 110 C 268 112 287 120 304 130 C 286 139 267 146 247 148 C 242 135 242 122 248 110 Z"
+        fill="url(#beak)" stroke="#6b411d" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M252 124 C 268 126 282 130 294 132" stroke="#a96f1d" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".55"/>
+
+  <!-- 车头小灯与侧裙 -->
+  <circle cx="270" cy="166" r="11" fill="url(#lamp)" stroke="#6b411d" stroke-width="4"/>
+  <path d="M96 172 C 140 186 198 184 236 166" fill="none" stroke="#b98a4c" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+  <path d="M110 188 C 150 198 196 196 226 184" fill="none" stroke="#6b411d" stroke-width="3" stroke-linecap="round" opacity=".3"/>
+
+  <!-- 侧面的比赛编号 -->
+  <g transform="rotate(-6 136 150)">
+    <circle cx="136" cy="150" r="21" fill="#f8e9c4" stroke="#8b6233" stroke-width="2.5" opacity=".92"/>
+    <text x="136" y="158" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif"
+          font-size="21" font-weight="700" fill="#8b5a2b" letter-spacing="-.6">01</text>
+  </g>
+
+  <!-- 脖子下面的一小圈羽毛 -->
+  <path d="M96 180 C 102 189 110 193 121 194 M 136 186 C 142 194 150 197 160 197"
+        stroke="#c9a267" stroke-width="3" fill="none" stroke-linecap="round" opacity=".5"/>
+</svg>

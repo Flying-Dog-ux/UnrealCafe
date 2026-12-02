@@ -30,8 +30,11 @@ import {
   mountEmbers,
   mountDust,
 } from './illustrations.js';
+import { mountNotebookPage } from './notebook.js';
+import { mountCoffeePage } from './coffee.js';
 
 export const PAGE_SLUGS = ['ideas', 'sorting', 'wish', 'collection'];
+export const NOTE_PAGE_SLUGS = ['notebook', 'coffee'];
 
 /* ══════════════════════════════════════════════════════════════
    Local mirror of src/data/sections.js — only used when the API /
@@ -672,7 +675,16 @@ const BUILDERS = {
   collection: buildCollection,
 };
 
+/** The two doors on the third table share the router but not the four rooms. */
+const NOTE_BUILDERS = {
+  notebook: mountNotebookPage,
+  coffee: mountCoffeePage,
+};
+
 export function mountSectionPage(slug, root, context = {}) {
+  const noteBuilder = NOTE_BUILDERS[slug];
+  if (noteBuilder) return noteBuilder(root, context);
+
   const builder = BUILDERS[slug];
   if (!builder || !root || typeof root.replaceChildren !== 'function') {
     if (!builder) console.warn(`[pages] unknown room slug "${slug}" — the router should fall back to the café.`);

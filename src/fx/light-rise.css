@@ -1,0 +1,21 @@
+.light-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background: radial-gradient(120% 100% at 50% 58%, #241710 0%, #0c0907 55%, #050403 100%);
+  will-change: opacity;
+}
+
+.light-veil__halo {
+  position: absolute;
+  inset: -25%;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 219, 160, 0.9),
+    rgba(255, 176, 96, 0.35) 40%,
+    rgba(255, 150, 70, 0) 72%
+  );
+  mix-blend-mode: screen;
+  filter: blur(8px);
+}

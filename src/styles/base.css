@@ -232,7 +232,8 @@ canvas {
   100% { transform: translate3d(0, 0, 0); }
 }
 
-#app[data-mode='focus'] .scene-grade__vignette {
+#app[data-mode='focus'] .scene-grade__vignette,
+#app[data-mode='painting'] .scene-grade__vignette {
   background:
     radial-gradient(105% 82% at 50% 44%, transparent 35%, rgba(20, 13, 8, 0.28) 68%, rgba(13, 9, 5, 0.72) 100%),
     linear-gradient(180deg, rgba(18, 12, 8, 0.42), transparent 24%, transparent 70%, rgba(18, 12, 8, 0.55));
@@ -464,17 +465,21 @@ canvas {
 }
 
 #app[data-mode='focus'] .hud--bottom,
-#app[data-mode='focus'] .hud--corner {
+#app[data-mode='focus'] .hud--corner,
+#app[data-mode='painting'] .hud--bottom,
+#app[data-mode='painting'] .hud--corner {
   opacity: 0;
   transform: translateY(8px);
   pointer-events: none;
 }
 
-#app[data-mode='focus'] .hud--top {
+#app[data-mode='focus'] .hud--top,
+#app[data-mode='painting'] .hud--top {
   opacity: 0.45;
 }
 
-#app[data-mode='focus'] .status {
+#app[data-mode='focus'] .status,
+#app[data-mode='painting'] .status {
   opacity: 0;
 }
 
@@ -495,13 +500,36 @@ canvas {
   transition: opacity 0.55s var(--uc-ease) 0.35s, transform 0.7s var(--uc-ease) 0.35s;
 }
 
-#app[data-mode='focus'] .focus-chrome {
+#app[data-mode='focus'] .focus-chrome,
+#app[data-mode='painting'] .focus-chrome {
   opacity: 1;
   transform: translateY(0);
 }
 
-#app[data-mode='focus'] .focus-chrome button {
+#app[data-mode='focus'] .focus-chrome button,
+#app[data-mode='painting'] .focus-chrome button {
   pointer-events: auto;
+}
+
+/* The painting has no cup switcher; the middle slot carries its exit hint. */
+#app[data-mode='painting'] .focus-nav {
+  display: none;
+}
+
+.focus-chrome__hint {
+  display: none;
+  flex: 1;
+  margin: 0;
+  color: rgba(242, 231, 213, 0.52);
+  font-family: var(--uc-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+#app[data-mode='painting'] .focus-chrome__hint {
+  display: block;
 }
 
 .focus-nav {
@@ -746,6 +774,16 @@ canvas {
 
   .focus-chrome__label {
     display: none;
+  }
+
+  /* 窄屏上把挂画提示放到按钮上方，避免把「返回全景」挤成竖排。 */
+  #app[data-mode='painting'] .focus-chrome__hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 10px);
+    font-size: 8px;
+    letter-spacing: 0.1em;
   }
 }
 

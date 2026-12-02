@@ -9,7 +9,8 @@
     "build": "vite build",
     "start": "node server/index.mjs",
     "assets:blender": "node scripts/export-scene.mjs",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "arcade:check": "node scripts/arcade-check.mjs"
   },
   "dependencies": {
     "compression": "^1.8.2",

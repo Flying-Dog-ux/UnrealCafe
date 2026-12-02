@@ -21,8 +21,10 @@
                     │    │    ├─ cameraRig                 │
                     │    │    ├─ materials (转译 Blender)  │
                     │    │    ├─ atmosphere                │
-                    │    │    └─ menuPanel (CSS3D)         │
-                    │    └─ pages/*  四个房间（按需 import）│
+                    │    │    ├─ menuPanel (CSS3D)         │
+                    │    │    ├─ notesTable（三号桌）       │
+                    │    │    └─ shelfInstrument + shelfAudio│
+                    │    └─ pages/*  四房间 + 手记两页     │
                     └─────────────────────────────────────┘
                                    │
                     public/models/cafe.glb (Blender → glTF)
@@ -68,6 +70,31 @@
 7. **后处理的独立故障域**
    GTAOPass + OutputPass 放在 `EffectComposer` 里，若初始化或渲染失败会捕获并回退到
    直接渲染；`?nopost` 手动关闭。这样低端 GPU / 驱动异常不会让整站黑屏。
+
+8. **置物柜乐器：数据表驱动 + 现场合成**
+   二层架子上的十八件器物被做成一台键盘乐器：物体、键位、音高、音色写在
+   `src/data/shelf.js`，弹幕文案写在 `src/data/danmaku.js`，场景代码只负责按名字认领、
+   挂转轴、算机位、画弹幕。三个理由：
+   - **不加音频资产**：声音全部用 WebAudio 合成（分音 + 噪声瞬态 + 卷积混响），
+     页面的网络请求数和首屏体积不变；离线 `OfflineAudioContext` 还能在脚本里量响度，
+     「有声音」这件事是可以被自动验证的，不靠耳朵。
+   - **摇晃不穿模**：每件器物被 `attach()` 到一个以**瓶底中心**为原点的转轴，
+     倾斜时同时抬升 `sin(角度) × 底座半对角线`，几何上保证底边不会切进木板。
+   - **机位由包围盒现算**：相机高度取在「视线到下层器物流过灯罩下方、到上层器物流过
+     灯罩上方」的那一段，三盏吊灯正好落在两层架子的空档里。改模型不需要重调机位。
+
+   细节与调参速查见 `docs/SHELF.md`。
+
+9. **三号桌：把手记收进 3D 里的一处近景**
+   桌面热区、俯视机位、标注和引导线都在 `src/scene/notesTable.js`，没有新增资产：它认领
+   `cafe.glb` 里已有的 `TblTop` / `BookPage_*` / `TableCup_*`。全景里点桌子（或按 `N`）
+   进入手记桌，再分叉到 `/notebook` 与 `/coffee` 两条路由。
+   - `/notebook` 是活页友邻录，`/notebook/<id>` 是朋友寄存的旧主页；未知 id 与多级路径
+     由页面渲染一枚撕页 404，不假装有内容。
+   - `/coffee` 是一个纯 DOM 的「启动日志 → Emacs 风格只读查看器」；日志是 org 子集文件，
+     编辑入口在 `src/data/journal.js`，不引入编辑器库。
+   - 相机共用 `cameraRig.hold`；标注要等镜头停稳后才 `is-revealed`，避免运动中被 DOM
+     引导线提前框住。细节见 `docs/NOTES.md`。
 
 ## 2. 可演进方向（按推荐顺序）
 
@@ -147,4 +174,6 @@ GET /api/scene               → glb 文件大小/修改时间，用于运维探
 - Blender 中四只交互杯必须以 `BarCup_0` … `BarCup_3` 命名（导出为同名节点）；
 - 每只杯子依次对应 `sections[0..3]`：想法提案 / 分拣池 / 许愿祭坛 / 收藏馆；
 - 路由 slug 固定为 `ideas` / `sorting` / `wish` / `collection`；
+- 三号桌的道具沿用 `TblTop` / `BookPage_*` / `TableCup_*` 命名；手记路由是
+  `/notebook`、`/notebook/<friend-id>`、`/coffee`，朋友数据在 `src/data/friends.js`；
 - 修改杯子顺序时，同步修改 Blender 物体名与 `server/content.mjs` 顺序，并跑 `npm run verify`。

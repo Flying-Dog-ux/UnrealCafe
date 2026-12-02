@@ -97,10 +97,12 @@ if (isDev) {
       },
     }),
   );
-  // SPA fallback: every non-API GET renders the shell.
+  // SPA fallback: every non-API GET renders the shell. Only real-looking
+  // static assets skip it, so a friend id containing a dot can still route.
+  const ASSET_PATH = /\.(?:js|mjs|css|map|json|glb|gltf|hdr|png|jpe?g|webp|avif|gif|svg|ico|woff2?|ttf|otf|mp4|webm|mp3|wav|ogg|txt|xml)$/i;
   app.use((req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-    if (req.path.includes('.')) return next();
+    if (ASSET_PATH.test(req.path)) return next();
     res.sendFile(path.join(DIST, 'index.html'));
   });
 }

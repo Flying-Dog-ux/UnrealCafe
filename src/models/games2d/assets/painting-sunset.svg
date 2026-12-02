@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 840" width="640" height="840" role="img" aria-label="无风之地：黄昏的丘陵与海">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#87a3b1"/>
+      <stop offset=".12" stop-color="#a6b7b9"/>
+      <stop offset=".28" stop-color="#c9c8bb"/>
+      <stop offset=".43" stop-color="#e2d4ba"/>
+      <stop offset=".56" stop-color="#eed9ae"/>
+      <stop offset=".66" stop-color="#e9c892"/>
+      <stop offset=".76" stop-color="#d9ab74"/>
+      <stop offset=".88" stop-color="#b3824f"/>
+      <stop offset="1" stop-color="#8f6238"/>
+    </linearGradient>
+
+    <radialGradient id="sun" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff8e2" stop-opacity=".92"/>
+      <stop offset=".22" stop-color="#fdebc1" stop-opacity=".62"/>
+      <stop offset=".55" stop-color="#f8dcaa" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#f3d49c" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdf2d8" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#fdf2d8" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#fdf2d8" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="hill-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dcc19a"/>
+      <stop offset="1" stop-color="#b98f60"/>
+    </linearGradient>
+    <linearGradient id="hill-mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d2ae7e"/>
+      <stop offset="1" stop-color="#a97c4d"/>
+    </linearGradient>
+    <linearGradient id="hill-near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c69f6f"/>
+      <stop offset="1" stop-color="#94663a"/>
+    </linearGradient>
+    <linearGradient id="hill-fore" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b98c5b"/>
+      <stop offset="1" stop-color="#714a28"/>
+    </linearGradient>
+
+    <radialGradient id="vignette" cx=".5" cy=".46" r=".72">
+      <stop offset=".55" stop-color="#2c1b10" stop-opacity="0"/>
+      <stop offset="1" stop-color="#2c1b10" stop-opacity=".36"/>
+    </radialGradient>
+
+    <filter id="canvas-grain" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="3" stitchTiles="stitch" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0"/>
+    </filter>
+  </defs>
+
+  <!-- 天空：从冷冷的雾蓝一路烧到沙金 -->
+  <rect width="640" height="840" fill="url(#sky)"/>
+
+  <!-- 低垂的太阳 -->
+  <ellipse cx="472" cy="548" rx="252" ry="228" fill="url(#sun)"/>
+  <ellipse cx="472" cy="548" rx="82" ry="74" fill="#fff6dc" opacity=".24"/>
+
+  <!-- 地平线上的雾带 -->
+  <rect x="0" y="470" width="640" height="150" fill="url(#haze)"/>
+  <path d="M0 606 H640 M0 624 H640 M0 645 H640" stroke="#f6e4c4" stroke-opacity=".12" stroke-width="1"/>
+
+  <!-- 远丘 -->
+  <path d="M0 632 C 58 610 118 612 174 636 S 274 682 336 662 S 438 602 502 614 S 594 650 640 638 L640 840 L0 840 Z"
+        fill="url(#hill-far)" opacity=".55"/>
+  <path d="M0 662 C 74 636 138 646 196 672 S 300 712 366 690 S 470 632 534 646 S 606 678 640 668 L640 840 L0 840 Z"
+        fill="url(#hill-mid)" opacity=".6"/>
+
+  <!-- 近丘 -->
+  <path d="M0 700 C 66 678 128 684 188 708 S 292 748 358 728 S 468 672 536 688 S 610 718 640 710 L640 840 L0 840 Z"
+        fill="url(#hill-near)" opacity=".72"/>
+  <path d="M0 754 C 78 724 150 736 220 764 S 334 806 410 782 S 522 718 594 736 S 628 756 640 752 L640 840 L0 840 Z"
+        fill="url(#hill-fore)" opacity=".8"/>
+
+  <!-- 沙丘上极淡的纹理 -->
+  <g stroke="#f5e4c6" stroke-opacity=".1" stroke-width="1" fill="none">
+    <path d="M22 786 C 96 762 176 774 236 796"/>
+    <path d="M322 802 C 398 776 474 780 548 804"/>
+    <path d="M88 820 C 158 802 218 808 274 826"/>
+    <path d="M388 834 C 452 818 512 820 584 838"/>
+  </g>
+
+  <!-- 画布颗粒与旧画的光晕 -->
+  <rect width="640" height="840" fill="url(#vignette)"/>
+  <rect width="640" height="840" filter="url(#canvas-grain)" opacity=".055"/>
+</svg>

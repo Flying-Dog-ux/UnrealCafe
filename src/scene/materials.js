@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+// The back-wall painting is authored as an SVG (src/models/games2d/assets).
+// It is also the source of the endless world in the painting arcade.
+import paintingSvgUrl from '../models/games2d/assets/painting-sunset.svg?url';
 
 /**
  * Re-materializes the Blender export in the browser.
@@ -442,6 +445,24 @@ function installPaintings(root, meshes, anisotropy, generated) {
   const replaced = [];
   const textures = [makeSunsetTexture(anisotropy, 0), makeSunsetTexture(anisotropy, 1)];
   generated.push(...textures);
+
+  // The canvas above stays as an instant fallback (and as the abstract left
+  // wall). The back-wall painting is replaced by its actual SVG authoring:
+  // same sunset, but now a real asset that the arcade can reuse.
+  const svgImage = new Image();
+  svgImage.decoding = 'async';
+  svgImage.onload = () => {
+    const canvas = textures[0].image;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(svgImage, 0, 0, canvas.width, canvas.height);
+    textures[0].needsUpdate = true;
+  };
+  svgImage.onerror = () => {
+    console.warn('[uc] painting SVG failed to load; keeping the generated fallback');
+  };
+  svgImage.src = paintingSvgUrl;
 
   for (const mesh of meshes) {
     const variant = mesh.name.includes('Left') ? 1 : 0;

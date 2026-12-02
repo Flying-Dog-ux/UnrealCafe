@@ -1,0 +1,586 @@
+/* ─────────────────────────────────────────────────────────────────────
+   置物柜 · THE SHELF
+   键位映射表 + 弹幕层。与 scene/shelfInstrument.js 一起工作。
+   视觉语言沿用 base.css：深咖啡玻璃、黄铜描边、等宽小字。
+   ───────────────────────────────────────────────────────────────────── */
+
+/* ── 演奏态：收起普通 HUD，让架子和键位表成为主角 ─────────────────── */
+
+#app[data-mode='shelf'] .hud--bottom,
+#app[data-mode='shelf'] .hud--corner {
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+}
+
+#app[data-mode='shelf'] .hud--top {
+  opacity: 0.42;
+}
+
+#app[data-mode='shelf'] .status {
+  opacity: 0;
+}
+
+#app[data-mode='shelf'] .scene-grade__vignette {
+  background:
+    radial-gradient(118% 88% at 50% 46%, transparent 40%, rgba(20, 13, 8, 0.24) 70%, rgba(13, 9, 5, 0.66) 100%),
+    linear-gradient(180deg, rgba(18, 12, 8, 0.34), transparent 22%, transparent 72%, rgba(18, 12, 8, 0.48));
+}
+
+#app[data-mode='route'] .shelf-keys,
+#app[data-mode='route'] .shelf-barrage {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ── 键位映射表 ─────────────────────────────────────────────────────── */
+
+.shelf-keys {
+  --sk-key-w: 38px;
+  --sk-key-h: 42px;
+  --sk-gap: 5px;
+  position: absolute;
+  left: var(--uc-gutter);
+  bottom: calc(clamp(18px, 3vh, 32px) + var(--uc-safe-bottom));
+  z-index: calc(var(--uc-z-hud) + 2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--uc-gutter));
+  padding: 14px 16px 12px;
+  color: var(--uc-cream);
+  background:
+    linear-gradient(180deg, rgba(38, 27, 18, 0.78), rgba(20, 14, 9, 0.86));
+  border: 1px solid rgba(242, 231, 213, 0.16);
+  border-radius: 12px;
+  box-shadow:
+    0 24px 60px rgba(8, 5, 2, 0.5),
+    inset 0 1px 0 rgba(255, 240, 214, 0.08);
+  backdrop-filter: blur(16px) saturate(1.15);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  opacity: 0;
+  transform: translateY(16px) scale(0.985);
+  transform-origin: 0 100%;
+  transition: opacity 0.5s var(--uc-ease), transform 0.72s var(--uc-ease);
+  pointer-events: none;
+}
+
+.shelf-keys.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.shelf-keys__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid rgba(242, 231, 213, 0.12);
+}
+
+.shelf-keys__mark {
+  color: var(--uc-brass);
+  font-family: var(--uc-font-mono);
+  font-size: 8px;
+  letter-spacing: 0.3em;
+}
+
+.shelf-keys__title {
+  font-family: var(--uc-font-serif);
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  color: rgba(247, 238, 223, 0.94);
+}
+
+.shelf-keys__count {
+  margin-left: auto;
+  color: rgba(242, 231, 213, 0.4);
+  font-family: var(--uc-font-mono);
+  font-size: 8px;
+  letter-spacing: 0.16em;
+}
+
+.shelf-keys__decks {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.shelf-keys__deck {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.shelf-keys__tag {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 56px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.shelf-keys__tag b {
+  font-family: var(--uc-font-sans);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: rgba(242, 231, 213, 0.74);
+}
+
+.shelf-keys__tag i {
+  font-style: normal;
+  font-family: var(--uc-font-mono);
+  font-size: 7px;
+  letter-spacing: 0.1em;
+  color: rgba(242, 231, 213, 0.32);
+}
+
+.shelf-keys__row {
+  display: flex;
+  gap: var(--sk-gap);
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 1px;
+  scrollbar-width: none;
+}
+
+.shelf-keys__row::-webkit-scrollbar {
+  display: none;
+}
+
+.shelf-key {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--sk-key-w);
+  height: var(--sk-key-h);
+  display: grid;
+  place-items: center;
+  color: rgba(242, 231, 213, 0.86);
+  background:
+    linear-gradient(180deg, rgba(255, 244, 226, 0.1), rgba(255, 244, 226, 0.025));
+  border: 1px solid rgba(242, 231, 213, 0.2);
+  border-radius: 7px;
+  transition: color 0.25s var(--uc-ease), border-color 0.25s var(--uc-ease),
+    background 0.25s var(--uc-ease), transform 0.12s var(--uc-ease),
+    box-shadow 0.3s var(--uc-ease);
+}
+
+.shelf-key__cap {
+  font-family: var(--uc-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  transform: translateY(-2px);
+}
+
+.shelf-key__dot {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--tint, var(--uc-brass));
+  box-shadow: 0 0 7px var(--tint, var(--uc-brass));
+  opacity: 0.85;
+  transition: opacity 0.25s var(--uc-ease), transform 0.25s var(--uc-ease);
+}
+
+.shelf-key:hover,
+.shelf-key:focus-visible {
+  color: #fff6e6;
+  border-color: rgba(242, 231, 213, 0.46);
+  background:
+    linear-gradient(180deg, rgba(255, 244, 226, 0.18), rgba(255, 244, 226, 0.05));
+}
+
+.shelf-key.is-hot {
+  color: #fffaf0;
+  border-color: var(--tint, var(--uc-brass-bright));
+  background:
+    radial-gradient(120% 120% at 50% 30%, rgba(255, 246, 230, 0.3), rgba(255, 244, 226, 0.06));
+  box-shadow:
+    0 0 0 1px rgba(255, 246, 230, 0.22),
+    0 0 18px color-mix(in srgb, var(--tint, var(--uc-brass)) 55%, transparent);
+  transform: translateY(1px);
+}
+
+.shelf-key.is-hot .shelf-key__dot {
+  opacity: 1;
+  transform: scale(1.5);
+}
+
+.shelf-keys__caption {
+  margin: 0;
+  min-height: 14px;
+  color: rgba(242, 231, 213, 0.5);
+  font-family: var(--uc-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.3s var(--uc-ease);
+}
+
+.shelf-keys__caption[data-tone] {
+  color: color-mix(in srgb, var(--tint, var(--uc-brass-bright)) 72%, #f2e7d5);
+}
+
+.shelf-keys__foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(242, 231, 213, 0.1);
+}
+
+.shelf-keys__back,
+.shelf-keys__sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  color: rgba(242, 231, 213, 0.66);
+  border: 1px solid rgba(242, 231, 213, 0.14);
+  border-radius: 999px;
+  font-family: var(--uc-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  transition: color 0.25s var(--uc-ease), border-color 0.25s var(--uc-ease),
+    background 0.25s var(--uc-ease);
+}
+
+.shelf-keys__back:hover,
+.shelf-keys__sound:hover {
+  color: var(--uc-cream);
+  border-color: rgba(242, 231, 213, 0.36);
+  background: rgba(255, 240, 214, 0.08);
+}
+
+.shelf-keys__back kbd {
+  padding: 1px 4px;
+  color: rgba(242, 231, 213, 0.4);
+  border: 1px solid rgba(242, 231, 213, 0.18);
+  border-radius: 3px;
+  font-family: var(--uc-font-mono);
+  font-size: 7px;
+  letter-spacing: 0.06em;
+}
+
+.shelf-keys__sound[data-off='true'] {
+  color: rgba(242, 231, 213, 0.34);
+  border-style: dashed;
+}
+
+/* ── 弹幕 ───────────────────────────────────────────────────────────── */
+/* 一块斜切的「弹片」：深色招牌 + 黄铜左缘 + 三道拖影 + 弹头火花，
+   从镜头中心甩向目标；命中时炸开、甩出碎片、落一个键位圆牌。 */
+
+.shelf-barrage {
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--uc-z-hud) - 8);
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.4s var(--uc-ease);
+}
+
+.shelf-bullet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  will-change: transform;
+  transition: opacity 0.12s linear;
+}
+
+.shelf-bullet__pop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.shelf-bullet__inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--r, 0deg)) scale(var(--s, 1));
+  transform-origin: 0 0;
+}
+
+.shelf-bullet__text,
+.shelf-bullet__ink {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0;
+  white-space: nowrap;
+  font-family: var(--uc-font-sans);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.09em;
+  transform: translate(-50%, -50%);
+}
+
+/* 墨层：同样的字，用粗描边把它变成一块深色剪影，垫在奶油色字下面。 */
+.shelf-bullet__ink {
+  color: #150e09;
+  -webkit-text-stroke: 4.5px #150e09;
+  opacity: 0.94;
+}
+
+.shelf-bullet__text {
+  color: #fff6e2;
+  /* 墨层已经垫出剪影，这里只补一点暖光，让字在暗处也不飘。 */
+  text-shadow: 0 0 14px rgba(24, 14, 7, 0.45);
+  transition: color 0.12s linear;
+}
+
+.shelf-bullet__trail {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  opacity: var(--trail, 0.6);
+  transform: translate(-100%, -50%);
+  transition: opacity 0.12s linear;
+  filter: drop-shadow(0 1px 1px rgba(18, 11, 6, 0.65));
+}
+
+.shelf-bullet__trail i {
+  display: block;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 238, 206, 0) 0%, rgba(255, 242, 214, 0.95) 100%);
+}
+
+.shelf-bullet__trail i:nth-child(1) {
+  width: 112px;
+}
+
+.shelf-bullet__trail i:nth-child(2) {
+  width: 72px;
+  margin-right: 6px;
+  opacity: 0.62;
+}
+
+.shelf-bullet__trail i:nth-child(3) {
+  width: 38px;
+  margin-right: 2px;
+  opacity: 0.36;
+}
+
+.shelf-bullet__spark {
+  position: absolute;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffaf0 0 28%, rgba(230, 192, 127, 0.95) 46%, rgba(230, 192, 127, 0) 76%);
+}
+
+/* 命中：招牌「砰」地涨开、翻成黄铜色，拖影收掉。 */
+.shelf-bullet.is-hit .shelf-bullet__pop {
+  animation: shelf-bullet-pop 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+.shelf-bullet.is-hit .shelf-bullet__text {
+  color: #ffe2a8;
+  text-shadow:
+    0 0 3px rgba(255, 236, 190, 0.95),
+    0 0 14px rgba(255, 214, 140, 0.85),
+    0 0 30px rgba(255, 190, 110, 0.55),
+    1.5px 0 0 rgba(30, 18, 10, 0.6),
+    -1.5px 0 0 rgba(30, 18, 10, 0.6),
+    0 1.5px 0 rgba(30, 18, 10, 0.6),
+    0 -1.5px 0 rgba(30, 18, 10, 0.6);
+}
+
+.shelf-bullet.is-hit .shelf-bullet__trail,
+.shelf-bullet.is-hit .shelf-bullet__spark {
+  opacity: 0;
+}
+
+@keyframes shelf-bullet-pop {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  34% {
+    transform: scale(1.32);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.62);
+    opacity: 0;
+  }
+}
+
+/* ── 命中点的键位圆牌 ───────────────────────────────────────────────── */
+
+.shelf-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  will-change: transform;
+}
+
+.shelf-badge__cap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  color: #1b120b;
+  background: radial-gradient(circle at 38% 30%, #fffaf0, #f0dcbb 62%, #d9b982 100%);
+  box-shadow:
+    0 0 0 2px rgba(27, 18, 11, 0.55),
+    0 8px 20px rgba(8, 4, 2, 0.5);
+  font-family: var(--uc-font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  animation: shelf-badge-pop 0.66s cubic-bezier(0.2, 0.9, 0.3, 1) 0.16s forwards;
+  opacity: 0;
+}
+
+@keyframes shelf-badge-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.28) rotate(var(--r, 0deg));
+  }
+  16% {
+    opacity: 1;
+    transform: scale(1.2) rotate(var(--r, 0deg));
+  }
+  30% {
+    transform: scale(1) rotate(var(--r, 0deg));
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1) rotate(var(--r, 0deg));
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.88) translateY(-9px) rotate(var(--r, 0deg));
+  }
+}
+
+/* ── 命中溅出的碎片 ─────────────────────────────────────────────────── */
+
+.shelf-shard {
+  position: absolute;
+  z-index: 3;
+  width: var(--len, 14px);
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 246, 224, 0.95), rgba(201, 154, 85, 0));
+  transform-origin: 0 50%;
+  pointer-events: none;
+  animation: shelf-shard-fly 0.58s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes shelf-shard-fly {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(var(--rot, 0deg)) scaleX(0.4);
+  }
+  14% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 40px), var(--dy, -30px)) rotate(var(--rot, 0deg)) scaleX(1);
+  }
+}
+
+/* ── 响应式 ─────────────────────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .shelf-keys {
+    --sk-key-w: 32px;
+    --sk-key-h: 38px;
+    --sk-gap: 4px;
+    padding: 12px 13px 10px;
+  }
+
+  .shelf-keys__title {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 560px) {
+  .shelf-keys {
+    --sk-key-w: 26px;
+    --sk-key-h: 34px;
+    --sk-gap: 3px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+    gap: 8px;
+  }
+
+  .shelf-keys__tag {
+    width: 30px;
+  }
+
+  .shelf-keys__tag b {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+  }
+
+  .shelf-keys__tag i {
+    display: none;
+  }
+
+  .shelf-key__cap {
+    font-size: 11px;
+  }
+
+  .shelf-key__dot {
+    bottom: 5px;
+    width: 3px;
+    height: 3px;
+    margin-left: -1.5px;
+  }
+
+  /* 小屏上字和墨层要一起缩，不然描边会糊成一团。 */
+  .shelf-bullet__text,
+  .shelf-bullet__ink {
+    font-size: 15px;
+  }
+
+  .shelf-bullet__ink {
+    -webkit-text-stroke-width: 3.5px;
+  }
+
+  .shelf-keys__caption {
+    font-size: 8px;
+    letter-spacing: 0.06em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-keys {
+    transition-duration: 0.001ms;
+  }
+}

@@ -11,3 +11,8 @@ inspect2.py
 # temporary teammate demo harnesses (must be removed before final, ignored anyway)
 loader-demo.html
 pages-demo.html
+# local scratch: blender/fbx conversions, downloaded zips, previews
+temp/
+*.zip
+__pycache__/
+*.pyc

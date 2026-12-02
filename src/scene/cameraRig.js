@@ -23,6 +23,7 @@ export class CameraRig {
     this.fov = this.baseFov;
 
     this.focusPose = null;
+    this.holdPose = null;
     this.tween = null;
     this.time = 0;
     this.pointer = new THREE.Vector2();
@@ -67,6 +68,7 @@ export class CameraRig {
 
   focus(pose, duration = 1.25) {
     this.mode = 'focus';
+    this.holdPose = null;
     this.focusPose = {
       position: pose.position.clone(),
       target: pose.target.clone(),
@@ -75,9 +77,81 @@ export class CameraRig {
     this._tween(this.focusPose, duration, 'focus');
   }
 
+  /**
+   * Hold an arbitrary pose (used by the shelf instrument). Unlike `focus`,
+   * this is not tied to a cup: the caller can re-hold a slightly different
+   * pose at any time (e.g. when the viewport changes or the camera follows
+   * the prop that was just struck).
+   */
+  hold(pose, duration = 1.3) {
+    this.mode = 'hold';
+    this.focusPose = null;
+    this.holdPose = {
+      position: pose.position.clone(),
+      target: pose.target.clone(),
+      fov: pose.fov,
+    };
+    this._tween(this.holdPose, duration, 'hold');
+  }
+
+  /** The pose the rig is currently settling into, if any. */
+  _activePose() {
+    if (this.mode === 'focus') return this.focusPose;
+    if (this.mode === 'hold') return this.holdPose;
+    return null;
+  }
+
+  /** Jump straight to a held pose (used when restoring the notes table). */
+  snapTo(pose) {
+    this.mode = 'hold';
+    this.focusPose = null;
+    this.holdPose = {
+      position: pose.position.clone(),
+      target: pose.target.clone(),
+      fov: pose.fov,
+    };
+    this.tween = null;
+    this.position.copy(this.holdPose.position);
+    this.target.copy(this.holdPose.target);
+    this.fov = this.holdPose.fov;
+    this.camera.position.copy(this.position);
+    this._lookAt(this.target);
+    this.camera.fov = this.fov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /**
+   * A short impact shake (used when a barrage lands on a jar). It is purely
+   * additive: the camera keeps easing toward its pose, we just wobble the
+   * final position for a few frames.
+   */
+  kick(strength = 0.014, duration = 0.24) {
+    if (this.reducedMotion) return;
+    this.kickAmp = Math.max(this.kickAmp ?? 0, strength);
+    this.kickDuration = Math.max(0.12, duration);
+    this.kickTime = 0;
+    this.kickPhase = Math.random() * Math.PI * 2;
+  }
+
+  _applyKick(dt) {
+    if (this.kickTime == null || this.kickAmp == null) return;
+    if (this.kickTime >= this.kickDuration) {
+      this.kickAmp = 0;
+      return;
+    }
+    this.kickTime += dt;
+    const k = 1 - Math.min(1, this.kickTime / this.kickDuration);
+    const decay = k * k;
+    const wobble = Math.sin(this.kickTime * 62 + this.kickPhase) * decay;
+    const side = Math.cos(this.kickTime * 47 + this.kickPhase) * decay * 0.6;
+    this.camera.position.x += wobble * this.kickAmp;
+    this.camera.position.y += side * this.kickAmp * 0.7;
+  }
+
   unfocus(duration = 1.1) {
     this.mode = 'overview';
     this.focusPose = null;
+    this.holdPose = null;
     this._tween(
       {
         position: this._overviewPosition(new THREE.Vector3()),
@@ -92,6 +166,7 @@ export class CameraRig {
   snapToOverview() {
     this.mode = 'overview';
     this.focusPose = null;
+    this.holdPose = null;
     this.tween = null;
     this.position.copy(this.basePosition);
     this.target.copy(this.baseTarget);
@@ -117,13 +192,15 @@ export class CameraRig {
       this.fov = THREE.MathUtils.lerp(this.tween.from.fov, this.tween.to.fov, t);
       if (raw >= 1) {
         this.tween = null;
-        this.position.copy(this.mode === 'focus' ? this.focusPose.position : this._overviewPosition(new THREE.Vector3()));
-        this.target.copy(this.mode === 'focus' ? this.focusPose.target : this._overviewTarget(new THREE.Vector3()));
+        const pose = this._activePose();
+        this.position.copy(pose ? pose.position : this._overviewPosition(new THREE.Vector3()));
+        this.target.copy(pose ? pose.target : this._overviewTarget(new THREE.Vector3()));
       }
-    } else if (this.mode === 'focus' && this.focusPose) {
-      this.position.lerp(this.focusPose.position, 1 - Math.exp(-1.6 * dt));
-      this.target.lerp(this.focusPose.target, 1 - Math.exp(-1.6 * dt));
-      this.fov = damp(this.fov, this.focusPose.fov, 2.8, dt);
+    } else if (this._activePose()) {
+      const pose = this._activePose();
+      this.position.lerp(pose.position, 1 - Math.exp(-1.6 * dt));
+      this.target.lerp(pose.target, 1 - Math.exp(-1.6 * dt));
+      this.fov = damp(this.fov, pose.fov, 2.8, dt);
     } else if (this.enabled) {
       const breathe = this.reducedMotion ? 0 : Math.sin(this.time * 0.22) * 0.018;
       const drift = this.reducedMotion ? 0 : Math.cos(this.time * 0.17) * 0.012;
@@ -136,6 +213,7 @@ export class CameraRig {
 
     this.camera.position.copy(this.position);
     this._lookAt(this.target);
+    this._applyKick(dt);
     if (Math.abs(this.camera.fov - this.fov) > 0.001) {
       this.camera.fov = this.fov;
       this.camera.updateProjectionMatrix();

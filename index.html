@@ -6,11 +6,10 @@
     <meta name="theme-color" content="#1c140e" />
     <meta
       name="description"
-      content="虚幻咖啡馆 UNREAL CAFE —— 一个开着灯等你的 3D 咖啡馆。点击吧台上的四只咖啡杯，走进四个还没完工的房间。"
+      content="虚幻咖啡馆 UNREAL CAFE —— 一间开着灯等你的 3D 咖啡馆。点击咖啡杯走进未完工的房间，或坐到三号桌前，翻开手记：一边是友邻录，一边是咖啡终端里的日志。"
     />
     <title>UNREAL CAFE · 虚幻咖啡馆</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preload" as="fetch" href="/models/cafe.glb" crossorigin />
   </head>
   <body>
     <a class="skip-link" href="#main-hint">跳到操作提示</a>
@@ -97,7 +96,21 @@
           <button class="focus-nav__btn" id="next-cup" type="button" aria-label="下一只咖啡杯">→</button>
         </div>
 
+        <p class="focus-chrome__hint" id="painting-hint"></p>
+
         <span class="focus-chrome__label" id="focus-label">NO. 01 — IDEAS</span>
+      </div>
+
+      <!-- ── The third table (notes) ───────────────────────────────── -->
+      <div id="notes-layer" class="notes-layer" hidden></div>
+
+      <div class="notes-chrome" id="notes-chrome" inert>
+        <button class="ghost-button" id="notes-back" type="button">
+          <span aria-hidden="true">←</span> 返回全景
+          <kbd>ESC</kbd>
+        </button>
+        <p class="notes-chrome__hint" id="notes-hint"><b>点击</b> 笔记本，或端起咖啡</p>
+        <span class="notes-chrome__folio">NO. 03 — HANDWRITTEN</span>
       </div>
 
       <!-- ── Full-screen sub pages ─────────────────────────────────── -->

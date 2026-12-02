@@ -6,11 +6,15 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CameraRig } from './cameraRig.js';
 import { CupMenu } from './menuPanel.js';
+import { ShelfInstrument } from './shelfInstrument.js';
+import { NotesTable } from './notesTable.js';
 import { dressCafe } from './materials.js';
 import { createAtmosphere } from './atmosphere.js';
 import { SECTIONS_FALLBACK } from '../data/sections.js';
+import { SECTIONS_FALLBACK_PAINTING } from '../data/sections.js';
 
 const MODEL_URL = '/models/cafe.glb';
 
@@ -30,13 +34,24 @@ export class CafeScene {
     this.canvas = canvas;
     this.options = options;
     this.sections = options.sections ?? SECTIONS_FALLBACK;
+    this.paintingSection = options.paintingSection ?? SECTIONS_FALLBACK_PAINTING;
     this.reducedMotion = Boolean(options.reducedMotion);
     this.onProgress = options.onProgress ?? (() => {});
     this.onHover = options.onHover ?? (() => {});
     this.onFocus = options.onFocus ?? (() => {});
+    this.onPaintingFocus = options.onPaintingFocus ?? (() => {});
+    this.onPaintingHover = options.onPaintingHover ?? (() => {});
     this.onBlur = options.onBlur ?? (() => {});
     this.onMenuNavigate = options.onMenuNavigate ?? (() => {});
     this.onStatus = options.onStatus ?? (() => {});
+    this.onShelfEnter = options.onShelfEnter ?? (() => {});
+    this.onShelfExit = options.onShelfExit ?? (() => {});
+    this.onShelfHover = options.onShelfHover ?? (() => {});
+    this.onShelfProp = options.onShelfProp ?? (() => {});
+    this.onNotesChange = options.onNotesChange ?? (() => {});
+    this.onNotesOpen = options.onNotesOpen ?? (() => {});
+    this.onNotesHover = options.onNotesHover ?? (() => {});
+    this.onTableHover = options.onTableHover ?? (() => {});
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#cdbca8');
@@ -47,12 +62,23 @@ export class CafeScene {
     this.pointerDirty = false;
     this.hoveredCup = -1;
     this.focusedCup = -1;
+    this.focusedPainting = false;
+    this.paintingHovered = false;
+    this.arcadeActive = false;
     this.suspended = false;
     this.ready = false;
 
+    this.painting = null;
+    this.paintingArtwork = null;
+    this.paintingScreen = null;
+    this.paintingFocusScale = 1.2;
     this.cups = [];
     this.hitTargets = [];
     this.menu = null;
+    this.shelf = null;
+    this.notes = null;
+    this.shelfHovered = false;
+    this.tableHovered = false;
     this.atmosphere = null;
     this.shadowPrerender = true;
 
@@ -92,7 +118,127 @@ export class CafeScene {
     this.resize();
     this._startLoop();
     this.shadowPrerender = true;
+    await this._warmUp();
     return this;
+  }
+
+
+
+
+  /* —— debug —————————————————————————————————————————————————————————— */
+  async debugStepRender(frames = 1) {
+    // 临时停止自动循环
+    this._stopLoop();
+    
+    for (let i = 0; i < frames; i++) {
+      // 手动执行一帧的更新逻辑
+      this.rig.update(0.016);
+      this.atmosphere?.update(0.016, i * 0.016);
+      
+      if (this.composer) {
+        this.composer.render(0.016);
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
+      
+      // 在 Chrome 中等待这一帧真正上屏
+      if (this.renderer.waitForGPU) {
+        await this.renderer.waitForGPU();
+      }
+    }
+  } 
+
+
+
+
+  /* ── RiseLight ──────────────────────────────────────────────────────── */
+
+  _tween({ from =0, to = 1, duration = 1000 , onUpdate, onDone, reduced = false }) {
+    if (typeof onUpdate !== 'function') throw new TypeError('[uc] tween requires onUpdate');
+    duration = Math.max(1, duration);
+    if (reduced) { onUpdate(to); onDone?.(); return; }
+
+    let cancelled = false;
+    let rafId = 0;
+
+    const start = performance.now();
+    const step = (now) => {
+      if (cancelled) return;
+      const t = Math.min(1, (now - start) / duration , 0.1);
+      onUpdate(from + (to - from) * (1 - Math.pow(1 - t, 3)));
+      if (t < 1) rafId = requestAnimationFrame(step);
+      else onDone?.();
+    };
+    rafId = requestAnimationFrame(step);
+
+    return () => { cancelled = true; if (rafId) cancelAnimationFrame(rafId); };
+  }
+
+  async _warmUp() {
+    // 阴影贴图先渲一次
+    this.renderer.shadowMap.needsUpdate = true;
+    if (typeof this.renderer.compileAsync === 'function') {
+      await this.renderer.compileAsync(this.scene, this.camera);
+    } else {
+      this.renderer.compile(this.scene, this.camera);
+    }
+    // 后处理管线也走一遍，避免首帧 GTAO shader 卡顿
+    if (this.composer) {
+      try { this.composer.render(0); } catch {}
+    }
+  }
+
+  _prepareLightRise() {
+    const renderer = this.renderer;
+    const ambient = this.hemiLight;   // 见下面第 3 点
+    const fog = this.scene.fog;
+
+    // 快照目标值，存起来给 startLightRise 用
+    this._lightRiseTargets = {
+      exposure: renderer.toneMappingExposure,
+      ambient: ambient?.intensity ?? 0,
+      fog: fog?.density ?? 0,
+    };
+
+    // 压到近乎全黑
+    renderer.toneMappingExposure = 0.02;
+    if (ambient) ambient.intensity = this._lightRiseTargets.ambient * 0.05;
+    if (fog) fog.density = this._lightRiseTargets.fog * 4;
+  }
+
+  _startLightRise() {
+
+    // console.log(this.reducedMotion) // debug
+
+    const targets = this._lightRiseTargets;
+    if (!targets) {
+      // 没 prepare 过就直接起光，兜底
+      this._prepareLightRise();
+      return this._startLightRise();
+    }
+
+    const renderer = this.renderer;
+    const ambient = this.hemiLight;
+    const fog = this.scene.fog;
+
+    this._lightTween?.();               // 取消上一轮
+    this._lightTween = this._tween({
+      from: 0,
+      to: 1,
+      duration: 6000 * 8,
+      reduced: this.reducedMotion,
+      onUpdate: (k) => {
+
+        console.log(k);
+
+        renderer.toneMappingExposure = 0.02 + (targets.exposure - 0.02) * k;
+        if (ambient) {
+          const envK = k * k;
+          ambient.intensity = targets.ambient * (0.05 + 0.95 * envK);
+        }
+        if (fog) fog.density = targets.fog * (4 - 3 * k);
+      }
+    });
   }
 
   /* ── Setup ────────────────────────────────────────────────────────── */
@@ -146,6 +292,17 @@ export class CafeScene {
     }
   }
 
+  setSections(sections) {
+    this.sections = sections;
+    this.cups.forEach((cup, i) => SECTIONS_FALLBACK );
+    if (this.painting) {
+      const s = this.paintingSection;
+      this.painting.section = s;
+      this.painting.label = s.title;
+      this.painting.accent = s.accent;
+    }
+  } // uncomplited, a socket for total section-settings.
+
   /**
    * GTAO renders its own normal/depth prepass. Billboards, particles and
    * transparent planes (steam, light pools, glass, sun patches) must not
@@ -198,6 +355,7 @@ export class CafeScene {
     this.lights.name = 'CinematicLights';
 
     const hemi = new THREE.HemisphereLight('#fff4e4', '#3c2c20', 0.24);
+    this.hemiLight = hemi
     this.lights.add(hemi);
 
     // Warm morning key raking in from the open café front.
@@ -269,6 +427,9 @@ export class CafeScene {
   async _loadModel() {
     this.onProgress(0.04, 'WARMING THE MACHINE');
     const loader = new GLTFLoader();
+
+    loader.setMeshoptDecoder(MeshoptDecoder); // 图形编译器
+
     const gltf = await new Promise((resolve, reject) => {
       loader.load(
         MODEL_URL,
@@ -307,6 +468,7 @@ export class CafeScene {
     this._addSunPatches();
     dressCafe(model, this.renderer);
     this._collectCups(model);
+    this._collectPaintings(model);
     this._addCoffeeToCups();
     this._addContactShadows();
 
@@ -322,6 +484,43 @@ export class CafeScene {
       cups: this.cups,
       onNavigate: (slug, event) => this.onMenuNavigate(slug, event),
     });
+
+    // 第三张桌子：俯视机位下的笔记本与咖啡杯（见 scene/notesTable.js）。
+    // 认领的是模型里已有的 BookPage_* / TableCup_*，不新增资产。
+    try {
+      this.notes = new NotesTable({
+        scene: this.scene,
+        camera: this.camera,
+        model,
+        rig: this.rig,
+        reducedMotion: this.reducedMotion,
+        onOpen: (target) => this.onNotesOpen(target),
+        onHover: (target) => this.onNotesHover(target),
+        onActiveChange: (active) => this.onNotesChange(active),
+      }).init();
+    } catch (error) {
+      console.warn('[uc] the notes table could not be assembled', error);
+      this.notes = null;
+    }
+
+    // 置物柜：架子上的瓶瓶罐罐是一台可以弹的乐器（见 scene/shelfInstrument.js）。
+    // 必须在 _installAoExclusions 之前建好，这样它的命中盒/光斑精灵会被 AO 排除。
+    this.shelf = new ShelfInstrument({
+      scene: this.scene,
+      camera: this.camera,
+      model,
+      rig: this.rig,
+      container: document.getElementById('app'),
+      reducedMotion: this.reducedMotion,
+      onEnter: () => {
+        this.onShelfEnter();
+      },
+      onExit: () => {
+        this.onShelfExit();
+      },
+      onHover: (index, prop) => this.onShelfProp(index, prop),
+      onStatus: (text) => this.onStatus(text),
+    }).init();
 
     this.cupHitboxes = this._makeHitboxes(model);
     this._installAoExclusions();
@@ -442,6 +641,83 @@ export class CafeScene {
     this.scene.add(side);
 
     this.sunPatchTexture = texture;
+  }
+
+  _collectPaintings(model) {
+    this.paintingHitboxes = [];
+    this.paintingInfo = null;
+    this.paintingArtwork = this.scene.getObjectByName('Painting_Back_artwork') ?? null;
+
+    const hitboxMaterial = new THREE.MeshBasicMaterial({ visible: false });
+    
+    model.traverse((object) => {
+
+      if (object.isMesh && (/^Painting_Back_canvas$/.exec(object.name))) {
+        object.updateWorldMatrix(true, false);
+
+        const box = new THREE.Box3().setFromObject(object);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const center = new THREE.Vector3();
+        box.getCenter(center);
+
+        // new:collect painting info
+        this.paintingInfo = { object, center, size };
+
+        const hitboxGeo = new THREE.BoxGeometry(size.x * 1.1, size.y * 1.1, size.z * 1.5);
+        const hitbox = new THREE.Mesh(hitboxGeo, hitboxMaterial);
+        hitbox.position.copy(center);
+        hitbox.name = 'PaintingHitbox';
+        
+        this.scene.add(hitbox);
+        this.paintingHitboxes.push(hitbox);
+      }
+    });
+  }
+
+  _computePaintingFocusPose() {
+    if (!this.paintingInfo) return null;
+    const { center, size } = this.paintingInfo;
+
+    // 对着一幅画玩游戏时，镜头要正对着画布，而不是沿着当前全景相机的
+    // 斜方向推近。否则在竖屏手机上，画里的卡带和字会被透视拉斜。
+    const plane = this.paintingArtwork ?? this.paintingInfo.object;
+    const normal = new THREE.Vector3(0, 0, 1);
+    if (plane) {
+      plane.updateWorldMatrix(true, false);
+      const quaternion = new THREE.Quaternion();
+      plane.getWorldQuaternion(quaternion);
+      normal.applyQuaternion(quaternion).normalize();
+    }
+    const towardCamera = this.camera.position.clone().sub(center);
+    if (normal.dot(towardCamera) < 0) normal.negate();
+
+    const fov = 35; // 拍画可以用稍微长焦一点的 FOV
+    const fovRad = THREE.MathUtils.degToRad(fov);
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const horizontalFovRad = 2 * Math.atan(Math.tan(fovRad / 2) * aspect);
+    // 同时保证画的宽和高都能进画面：竖屏手机上横向视角更窄，
+    // 只按高度算距离会把画裁掉。
+    const distanceForHeight = (size.y / 2) / Math.tan(fovRad / 2);
+    const distanceForWidth = (size.x / 2) / Math.tan(horizontalFovRad / 2);
+    // 横屏保持 1.2 的留白；竖屏允许贴近一些，否则画里的字太小。
+    const baseScale = this.paintingFocusScale ?? 1.2;
+    let scale = aspect < 0.9 ? Math.min(baseScale, 1.05) : baseScale;
+    let distance = Math.max(distanceForHeight, distanceForWidth) * scale;
+
+    // 竖屏平板上，画会占满整屏，把左下角的「返回 / 键位映射」压住。
+    // 留出 150px 的底部空间，画框和实体按键就都能呼吸。
+    if (aspect < 1.15) {
+      const projectedHeight = (size.y / (2 * distance * Math.tan(fovRad / 2))) * window.innerHeight;
+      const maxHeight = window.innerHeight - 150;
+      if (projectedHeight > maxHeight) {
+        scale *= projectedHeight / Math.max(1, maxHeight);
+        distance = Math.max(distanceForHeight, distanceForWidth) * scale;
+      }
+    }
+
+    const position = center.clone().addScaledVector(normal, distance);
+    return { position, target: center.clone(), fov };
   }
 
   _collectCups(model) {
@@ -567,7 +843,7 @@ export class CafeScene {
     this.canvas.setAttribute('role', 'application');
     this.canvas.setAttribute(
       'aria-label',
-      '虚幻咖啡馆 3D 场景。按数字键 1 到 4，或点击吧台上的咖啡杯，打开房间菜单。',
+      '虚幻咖啡馆 3D 场景。按数字键 1 到 4，或点击吧台上的咖啡杯，打开房间菜单；点击墙上的置物柜，可以把它当成一台键盘乐器来弹；点击墙上的挂画，镜头会靠近那幅画；点击左下角桌上摊开的本子，或按 N 键，走到三号桌翻开手记。',
     );
     this.canvas.style.touchAction = 'manipulation';
 
@@ -577,7 +853,9 @@ export class CafeScene {
     });
     this.canvas.addEventListener('pointerleave', () => {
       this.pointerDirty = false;
-      this._setHover(-1);
+      this._setHover(-1, false, false);
+      this._setPaintingHover(false);
+      this.notes?.setHovered(null);
       this.canvas.style.cursor = 'default';
     });
     this.canvas.addEventListener('click', (event) => this._onCanvasClick(event));
@@ -589,14 +867,32 @@ export class CafeScene {
   _updatePointer(event) {
     this.pointer.set((event.clientX / window.innerWidth) * 2 - 1, -((event.clientY / window.innerHeight) * 2 - 1));
     this.pointerDirty = true;
+    this.shelf?.setPointer(this.pointer.x, this.pointer.y);
+    this.notes?.setPointer(this.pointer.x, this.pointer.y);
   }
 
   _onKeyDown(event) {
     if (this.suspended) return;
+    // 挂画里的游戏厅接管键盘时，场景不再处理 Esc / 数字键 / 方向键。
+    if (this.arcadeActive) return;
     const target = event.target;
     if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+    // 演奏模式接管整个键盘：Esc 退出，字母键敲瓶子，其它键不会误触发选杯。
+    if (this.shelf?.isActive()) {
+      this.shelf.handleKey(event);
+      return;
+    }
+    
+    // 手记桌：Esc 回到全景，数字键不再切杯，Tab 交给两个标注按钮。
+    if (this.notes?.isActive()) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.exitNotes();
+      }
+      return;
+    }
     if (event.key === 'Escape') {
-      if (this.focusedCup >= 0) {
+      if (this.focusedCup >= 0 || this.focusedPainting) {
         event.preventDefault();
         this.clearFocus();
       }
@@ -636,13 +932,44 @@ export class CafeScene {
 
   _onCanvasClick(event) {
     if (this.suspended || !this.ready) return;
+    if (this.arcadeActive) return;
     this._updatePointer(event);
+
+    // 手记桌：点击落在笔记本或咖啡上就打开对应的门；
+    // 点在桌面空白处则把镜头收回全景（和返回按钮同一条退路）。
+    if (this.notes?.isActive()) {
+      if (!this.notes.handleClick()) this.exitNotes();
+      return;
+    }
+
+    // 演奏模式里点击 = 敲响点到的那一件。
+    if (this.shelf?.isActive()) {
+      if (this.shelf.pickRegion()) this.shelf.strikeAtPointer();
+      else this.exitShelf();
+      return;
+    }
+
     const index = this._pickCup();
     if (index >= 0) {
       this.focusCup(index);
       return;
     }
-    if (this.focusedCup >= 0) this.clearFocus();
+    if (this.shelf?.pickRegion()) {
+      this.enterShelf();
+      return;
+    }
+
+    if (this._pickPainting()) {
+      this.focusPainting(); // 回调本地函数——真是的怎么名字都不统一呢？
+      return;
+    }
+
+    // 左下角的三号桌：点本子就等于走过去，和其他热区一样是镜头跳转。
+    if (this.notes?.pickOverview()) {
+      this.enterNotes();
+      return;
+    }
+    if (this.focusedCup >= 0 || this.focusedPainting) this.clearFocus();
   }
 
   _pickCup() {
@@ -673,11 +1000,19 @@ export class CafeScene {
     return best;
   }
 
+  _pickPainting() {
+    if (!this.paintingHitboxes?.length) return false;
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    const hits = this.raycaster.intersectObjects(this.paintingHitboxes, false);
+    return hits.length > 0;
+  }
+
   /* ── Interaction API ──────────────────────────────────────────────── */
 
   focusCup(index, { openMenu = true } = {}) {
     const cup = this.cups[index];
     if (!cup) return;
+    this.focusedPainting = false;
     this.focusedCup = index;
     this._setHover(-1);
     this.canvas.style.cursor = 'default';
@@ -699,14 +1034,48 @@ export class CafeScene {
       this._menuTimer = window.setTimeout(() => {
         if (this.focusedCup !== index) return;
         this.menu.open({ cupIndex: index });
-      }, this.reducedMotion ? 0 : 520);
+      }, this.reducedMotion ? 0 : 520 * 2);
     }
   }
 
+  focusPainting() {
+    if (!this.paintingInfo) return;
+
+    // 挂画和杯子、置物柜、手记桌共用一台相机：先把其它焦点收干净，
+    // 再进入挂画自己的聚焦态。否则 Esc / 返回按钮会留下一个半开的模式。
+    this.notes?.exit({ instant: true });
+    this.shelf?.exit({ instant: true });
+    window.clearTimeout(this._menuTimer);
+
+    this.focusedCup = -1;
+    this.focusedPainting = true;
+    if (this.paintingFocusScale == null) this.paintingFocusScale = 1.2;
+    this.menu?.close();
+    this.sections.forEach((_, i) => this.atmosphere?.setCupState(i, 0));
+    this._setHover(-1, false, false);
+    this.canvas.style.cursor = 'default';
+
+    const pose = this._computePaintingFocusPose();
+    if (!pose) {
+      this.focusedPainting = false;
+      return;
+    }
+    this.rig.focus(pose, this.reducedMotion ? 0.2 : 1.3);
+    this.onPaintingFocus(this.paintingSection);
+  }
+
   clearFocus() {
-    if (this.focusedCup < 0 && !this.menu?.isOpen()) return;
+    // 手记桌在「全景」之上，但共用同一个返回按钮。
+    if (this.notes?.isActive()) {
+      this.exitNotes();
+      return;
+    }
+
+    // 越来越长了，我真想写个方法……
+    if (this.focusedCup < 0 && !this.menu?.isOpen() && !this.focusedPainting) return;
     window.clearTimeout(this._menuTimer);
     this.focusedCup = -1;
+    this.focusedPainting = false;
     this.menu?.close();
     this.atmosphere?.setCupState(0, 0);
     this.rig.unfocus(this.reducedMotion ? 0.2 : 1.1);
@@ -716,6 +1085,191 @@ export class CafeScene {
 
   focusFirstCup() {
     this.focusCup(0);
+  }
+
+  /* ── 三号桌 · 咖啡馆手记 ─────────────────────────────────────────── */
+
+  enterNotes({ instant = false } = {}) {
+    if (!this.notes?.ready) return false;
+    if (this.notes.isActive()) {
+      if (this.notes.suppressed) this.notes.resume({ instant });
+      return true;
+    }
+    window.clearTimeout(this._menuTimer);
+    this.focusedCup = -1;
+    this.focusedPainting = false;
+    this.menu?.close();
+    this.atmosphere?.setCupState(0, 0);
+    this._setHover(-1, false, false);
+    this.shelf?.exit({ instant: true });
+    this.notes.enter({ instant });
+    return true;
+  }
+
+  exitNotes() {
+    if (!this.notes?.isActive()) return;
+    this.notes.exit();
+  }
+
+  isNotesActive() {
+    return Boolean(this.notes?.isActive());
+  }
+
+  isPaintingFocused() {
+    return Boolean(this.focusedPainting);
+  }
+
+  /**
+   * 把镜头往画布再推近一点 / 拉开一点，但保持在挂画的聚焦态。
+   * 游戏厅用它做“选单 → 进入游戏”的轻微前倾。
+   */
+  setPaintingFocusScale(scale = 1.2, duration = 0.8) {
+    const next = THREE.MathUtils.clamp(Number(scale) || 1.2, 0.95, 1.8);
+    this.paintingFocusScale = next;
+    if (!this.focusedPainting) return;
+    const pose = this._computePaintingFocusPose();
+    if (!pose) return;
+    this.rig.focus(pose, this.reducedMotion ? 0.2 : duration);
+  }
+
+  /**
+   * 把画布本身变成一块可以画游戏的屏幕。
+   *
+   * 做法是给挂画换一张 CanvasTexture，材质临时切成不受灯光影响的
+   * MeshBasicMaterial，原材质 / 原贴图留在 paintingScreen 里，退出时还原。
+   * 这样游戏不是浮在页面上，而是真的画在那幅画里。
+   */
+  createPaintingScreen({ width = 720 } = {}) {
+    const plane = this.paintingArtwork ?? this.scene.getObjectByName('Painting_Back_artwork');
+    if (!plane?.material) return null;
+    this.restorePaintingScreen();
+
+    const aspect = this.paintingInfo
+      ? this.paintingInfo.size.x / this.paintingInfo.size.y
+      : 0.76;
+    const screenWidth = Math.max(320, Math.round(width));
+    const screenHeight = Math.max(320, Math.round(screenWidth / Math.max(0.35, aspect)));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = screenWidth;
+    canvas.height = screenHeight;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = this.renderer?.capabilities?.getMaxAnisotropy?.() ?? 4;
+
+    const originalMaterial = plane.material;
+    const screenMaterial = new THREE.MeshBasicMaterial({
+      map: texture,
+      toneMapped: false,
+      side: originalMaterial.side ?? THREE.FrontSide,
+    });
+    plane.material = screenMaterial;
+
+    this.paintingScreen = {
+      plane,
+      canvas,
+      texture,
+      originalMaterial,
+      screenMaterial,
+    };
+
+    return {
+      canvas,
+      texture,
+      width: screenWidth,
+      height: screenHeight,
+      restore: () => this.restorePaintingScreen(),
+    };
+  }
+
+  restorePaintingScreen() {
+    const screen = this.paintingScreen;
+    if (!screen) return;
+    screen.plane.material = screen.originalMaterial;
+    screen.screenMaterial?.dispose?.();
+    screen.texture?.dispose?.();
+    this.paintingScreen = null;
+  }
+
+  /** Client coordinates → painting UV (0..1). Used by the arcade's mouse cards. */
+  pickPaintingUv(clientX, clientY) {
+    const plane = this.paintingArtwork;
+    if (!plane) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const pointer = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(pointer, this.camera);
+    const hits = this.raycaster.intersectObject(plane, false);
+    const uv = hits[0]?.uv;
+    if (!uv) return null;
+    return { x: uv.x, y: 1 - uv.y };
+  }
+
+  /**
+   * 挂画游戏厅打开 / 关闭时由 GameConsole 调用。
+   * 关闭后 CafeScene 重新接管 Esc 与数字键。
+   */
+  setArcadeActive(active) {
+    this.arcadeActive = Boolean(active);
+    if (this.arcadeActive) this._setPaintingHover(false);
+  }
+
+  isArcadeActive() {
+    return this.arcadeActive;
+  }
+
+  /**
+   * 挂画内层画布在屏幕上的像素矩形。GameConsole 用它把选单摆到画上，
+   * 让「点击挂画 → 画活过来」是同一个平面，而不是另开一个悬浮窗。
+   */
+  getPaintingScreenRect() {
+    if (!this.paintingInfo) return null;
+    const { center, size } = this.paintingInfo;
+    const corners = [];
+    for (const dx of [-0.5, 0.5]) {
+      for (const dy of [-0.5, 0.5]) {
+        const point = new THREE.Vector3(
+          center.x + size.x * dx,
+          center.y + size.y * dy,
+          center.z,
+        ).project(this.camera);
+        corners.push({
+          x: (point.x * 0.5 + 0.5) * window.innerWidth,
+          y: (-point.y * 0.5 + 0.5) * window.innerHeight,
+        });
+      }
+    }
+    const xs = corners.map((corner) => corner.x);
+    const ys = corners.map((corner) => corner.y);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    const w = Math.max(...xs) - x;
+    const h = Math.max(...ys) - y;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || w <= 0 || h <= 0) return null;
+    return { x, y, w, h };
+  }
+
+  /* ── 置物柜 ───────────────────────────────────────────────────────── */
+
+  /** 推进置物柜，把两层架子变成键盘乐器。 */
+  enterShelf() {
+    if (!this.shelf?.ready || this.shelf.isActive()) return;
+    if (this.focusedCup >= 0) this.clearFocus();
+    this.focusedPainting = false;
+    this.menu?.close();
+    this._setHover(-1, false, false);
+    this.shelf.enter();
+  }
+
+  exitShelf({ instant = false } = {}) {
+    this.shelf?.exit({ instant });
+  }
+
+  isShelfActive() {
+    return Boolean(this.shelf?.isActive());
   }
 
   _cupRowCenter() {
@@ -745,19 +1299,29 @@ export class CafeScene {
     return { position, target, fov: responsiveFov };
   }
 
-  _setHover(index) {
-    if (index === this.hoveredCup) return;
-    if (this.hoveredCup >= 0 && this.hoveredCup !== this.focusedCup) {
-      this.atmosphere?.setCupState(this.hoveredCup, 0);
+  _setHover(index, overShelf = false, overTable = false) {
+    const shelfChanged = overShelf !== this.shelfHovered;
+    const tableChanged = overTable !== this.tableHovered;
+    if (index === this.hoveredCup && !shelfChanged && !tableChanged) return;
+
+    const previous = this.hoveredCup;
+    if (previous >= 0 && previous !== this.focusedCup) {
+      this.atmosphere?.setCupState(previous, 0);
     }
     this.hoveredCup = index;
-    if (index >= 0) {
-      this.canvas.style.cursor = 'pointer';
-      if (index !== this.focusedCup) this.atmosphere?.setCupState(index, 1);
-    } else {
-      this.canvas.style.cursor = 'default';
-    }
-    this.onHover(index, index >= 0 ? this.cups[index]?.section : null);
+    this.shelfHovered = overShelf;
+    this.tableHovered = overTable;
+    this.canvas.style.cursor = index >= 0 || overShelf || overTable ? 'pointer' : 'default';
+    if (index >= 0 && index !== this.focusedCup) this.atmosphere?.setCupState(index, 1);
+    if (shelfChanged) this.onShelfHover(overShelf);
+    if (tableChanged) this.onTableHover(overTable);
+    if (index !== previous) this.onHover(index, index >= 0 ? this.cups[index]?.section : null);
+  }
+
+  _setPaintingHover(over) {
+    if (over === this.paintingHovered) return;
+    this.paintingHovered = over;
+    this.onPaintingHover(over);
   }
 
   /* ── Frame loop ───────────────────────────────────────────────────── */
@@ -784,11 +1348,35 @@ export class CafeScene {
 
     if (this.pointerDirty) {
       this.pointerDirty = false;
-      this._setHover(this._pickCup());
+      if (this.arcadeActive) {
+        this._setPaintingHover(false);
+        this._setHover(-1, false, false);
+        this.canvas.style.cursor = 'default';
+      } else if (this.shelf?.isActive()) {
+        this._setPaintingHover(false);
+        this.shelf.updateHover();
+      } else if (this.notes?.isActive()) {
+        this._setPaintingHover(false);
+        this.notes.updateHover();
+        this.canvas.style.cursor = this.notes.hovered ? 'pointer' : 'default';
+      } else if (this._pickPainting()) {
+        // 挂画是独立热区：悬停时清掉杯子/架子/桌子，再让底部提示切到挂画。
+        this._setHover(-1, false, false);
+        this._setPaintingHover(true);
+        this.canvas.style.cursor = 'pointer';
+      } else {
+        this._setPaintingHover(false);
+        const cupIndex = this._pickCup();
+        const overShelf = cupIndex < 0 && Boolean(this.shelf?.pickRegion());
+        const overTable = cupIndex < 0 && !overShelf && Boolean(this.notes?.pickOverview());
+        this._setHover(cupIndex, overShelf, overTable);
+      }
     }
 
     this.rig.update(dt);
     this.atmosphere?.update(dt, elapsed);
+    this.shelf?.update(dt);
+    this.notes?.update(dt);
     if (this.menu?.isOpen()) this.menu.update();
 
     if (this.composer) {
@@ -816,16 +1404,21 @@ export class CafeScene {
 
   playIntro() {
     this.rig.intro();
+    this._startLightRise();
   }
 
   setSuspended(suspended) {
     this.suspended = suspended;
     if (suspended) {
+      this.shelf?.exit({ instant: true });
+      this.notes?.suppress();
       this._stopLoop();
     } else {
       this._lastFrameTime = performance.now();
       this._startLoop();
       this.renderer.shadowMap.needsUpdate = true;
+      // Returning from a page opened on the third table lands back on it.
+      if (this.notes?.isActive()) this.notes.resume({ instant: true });
     }
   }
 
@@ -849,12 +1442,20 @@ export class CafeScene {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.menu?.resize();
+    this.shelf?.resize();
 
     const overviewPose = overviewPoseForAspect(this.camera.aspect);
     this.rig.basePosition.copy(overviewPose.position);
     this.rig.baseTarget.copy(overviewPose.target);
     this.rig.baseFov = overviewPose.fov;
-    if (this.focusedCup >= 0) {
+    if (this.shelf?.isActive()) {
+      // shelf.resize() 已经按新画幅重新取了景。
+    } else if (this.notes?.isActive()) {
+      this.notes.resize();
+    } else if (this.focusedPainting) {
+      const pose = this._computePaintingFocusPose();
+      if (pose) this.rig.focus(pose, 0.3);
+    } else if (this.focusedCup >= 0) {
       const cup = this.cups[this.focusedCup];
       if (cup) this.rig.focus(this._computeFocusPose(cup), 0.3);
     } else if (!this.rig.tween) {
@@ -874,6 +1475,8 @@ export class CafeScene {
     document.removeEventListener('visibilitychange', this._boundVisibility);
     this.rig.dispose();
     this.menu?.dispose();
+    this.shelf?.dispose();
+    this.notes?.dispose();
     this.atmosphere?.dispose();
     this.composer?.dispose?.();
     this.scene.traverse((object) => {
